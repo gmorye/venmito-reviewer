@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Cloned candidate repositories
+candidate_repos/
+
+# Review reports
+reviews/
+*.md
+!README.md
+
+# Environment variables
+.env
+.env.local
