@@ -16,7 +16,9 @@ candidate_repos/
 reviews/
 *.md
 !README.md
+!src/prompts/review_guidelines.md
 
 # Environment variables
 .env
 .env.local
+.table-wrap.tex

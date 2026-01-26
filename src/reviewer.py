@@ -1,6 +1,7 @@
 """Core code review functionality using GitHub Copilot SDK."""
 
 import asyncio
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -11,9 +12,7 @@ from rich.panel import Panel
 
 console = Console()
 
-
-def _looks_like_full_report(report: str) -> bool:
-    return "# Venmito Data Engineering Project - Review Report" in report
+MAX_REPORT_ATTEMPTS = 2
 
 
 def load_review_guidelines() -> str:
@@ -61,6 +60,8 @@ async def review_repository(
     if not repo_path_obj.is_dir():
         raise ValueError(f"Repository path must be a directory: {repo_path}")
 
+    start_time = time.monotonic()
+
     # Set default output file with repo-specific folder
     if output_file is None:
         output_file = f"reviews/{repo_name}/review_report.md"
@@ -71,16 +72,15 @@ async def review_repository(
     # Determine model display name
     model_display = model if model else "default"
 
-    if not quiet:
-        console.print(
-            Panel.fit(
-                "[bold cyan]Starting Code Review[/bold cyan]\n"
-                f"Repository: [yellow]{repo_path}[/yellow]\n"
-                f"Model: [green]{model_display}[/green]\n"
-                f"Output: [blue]{output_file}[/blue]",
-                border_style="cyan",
-            )
+    console.print(
+        Panel.fit(
+            "[bold cyan]Starting Code Review[/bold cyan]\n"
+            f"Repository: [yellow]{repo_path}[/yellow]\n"
+            f"Model: [green]{model_display}[/green]\n"
+            f"Output: [blue]{output_file}[/blue]",
+            border_style="cyan",
         )
+    )
 
     # Initialize Copilot client
     client = CopilotClient()
@@ -88,8 +88,7 @@ async def review_repository(
     try:
         await client.start()
 
-        if not quiet:
-            console.print("[dim]Copilot client started successfully[/dim]")
+        console.print("[dim]Copilot client started successfully[/dim]")
 
         # Create session with custom reviewer agent
         session_config = {
@@ -110,12 +109,13 @@ async def review_repository(
 
         session = await client.create_session(session_config)
 
-        if not quiet:
-            console.print("[dim]Review session created[/dim]\n")
+        console.print("[dim]Review session created[/dim]\n")
 
         # Accumulate the full response
         full_response = []
         review_complete = asyncio.Event()
+        streamed_output = {"value": False}
+        assistant_message_received = {"value": False}
 
         # Event handler for streaming
         def handle_event(event):
@@ -131,16 +131,18 @@ async def review_repository(
                     delta = getattr(event_data, "delta_content", None)
                     if delta:
                         full_response.append(delta)
-                        if not quiet:
-                            console.print(delta, end="")
+                        console.print(delta, end="")
+                        streamed_output["value"] = True
 
                 # Handle ASSISTANT_MESSAGE - full message (also contains content)
                 elif "ASSISTANT_MESSAGE" in event_type_str and event_data:
                     content = getattr(event_data, "content", None)
-                    # Only use this if we haven't collected streaming chunks
-                    if content and not full_response:
+                    if content:
+                        if full_response:
+                            full_response.clear()
                         full_response.append(content)
-                        if not quiet:
+                        assistant_message_received["value"] = True
+                        if not streamed_output["value"]:
                             console.print(content)
 
                 # Handle TOOL_EXECUTION events
@@ -214,64 +216,72 @@ async def review_repository(
         # Send review request
         repo_path_display = str(repo_path_obj)
         review_prompt = (
-            f"Please review the code repository located at: {repo_path_display}\n\n"
-            "Follow the review guidelines provided in your instructions. "
-            "Explore the repository structure, read the key files, and provide "
-            "a comprehensive review with specific examples and actionable feedback. "
+            "Follow the review guidelines below exactly. Start your response with "
+            "the required report header and include the rubric table. Do not add "
+            "preamble or narration.\n\n"
+            "REVIEW GUIDELINES:\n"
+            f"{guidelines}\n\n"
+            f"Repository path: {repo_path_display}\n"
             "Only review files under that repository path and ignore any other "
             "repositories or directories."
         )
 
-        if not quiet:
-            console.print("[bold cyan]🔍 Analyzing repository...[/bold cyan]\n")
+        console.print("[bold cyan]🔍 Analyzing repository...[/bold cyan]\n")
+        report = ""
+        attempt = 1
+        while attempt <= MAX_REPORT_ATTEMPTS:
+            await session.send({"prompt": review_prompt})
 
-        await session.send({"prompt": review_prompt})
-
-        # Wait for SESSION_IDLE event or timeout
-        try:
-            await asyncio.wait_for(review_complete.wait(), timeout=600)
-        except asyncio.TimeoutError:
-            # After 10 minutes, check if we got a response
-            if not full_response:
-                raise Exception(
-                    "No response received from Copilot after 10 minutes.\n"
-                    "Possible issues:\n"
-                    "- Copilot CLI not authenticated properly\n"
-                    "- Repository path not accessible\n"
-                    "- Copilot service temporarily unavailable"
-                )
-            # If we have content, the review completed but SESSION_IDLE wasn't detected
-            # This is fine - continue with the response
-
-        # Combine all response chunks
-        report = "".join(full_response)
-
-        if not _looks_like_full_report(report):
-            if not quiet:
-                console.print(
-                    "[dim yellow]Response incomplete; requesting full report...[/dim yellow]"
-                )
-            full_response.clear()
-            review_complete = asyncio.Event()
-            await session.send(
-                {
-                    "prompt": (
-                        "Your previous response did not follow the required output "
-                        "format. Please provide the complete report now, starting "
-                        "with the required report header and including all sections. "
-                        f"Review the repository located at: {repo_path_display}. "
-                        "Only review files under that repository path."
-                    )
-                }
-            )
+            # Wait for SESSION_IDLE event or timeout
             try:
                 await asyncio.wait_for(review_complete.wait(), timeout=600)
             except asyncio.TimeoutError:
+                # After 10 minutes, check if we got a response
                 if not full_response:
                     raise Exception(
-                        "No response received from Copilot after retrying for 10 minutes."
+                        "No response received from Copilot after 10 minutes.\n"
+                        "Possible issues:\n"
+                        "- Copilot CLI not authenticated properly\n"
+                        "- Repository path not accessible\n"
+                        "- Copilot service temporarily unavailable"
                     )
+                # If we have content, the review completed but SESSION_IDLE wasn't detected
+                if not assistant_message_received["value"]:
+                    raise Exception(
+                        "Copilot did not signal completion (SESSION_IDLE missing)."
+                    )
+
+            # Combine all response chunks
             report = "".join(full_response)
+            if report.strip():
+                break
+
+            console.print(
+                "[dim yellow]Empty response; requesting full report...[/dim yellow]"
+            )
+
+            attempt += 1
+            if attempt > MAX_REPORT_ATTEMPTS:
+                break
+
+            full_response.clear()
+            review_complete = asyncio.Event()
+            streamed_output["value"] = False
+            assistant_message_received["value"] = False
+            review_prompt = (
+                "Your previous response did not follow the required format. "
+                "Provide the complete report now, starting with the required report "
+                "header and including the rubric table and all sections. Do not add "
+                "preamble or narration.\n\n"
+                "REVIEW GUIDELINES:\n"
+                f"{guidelines}\n\n"
+                f"Repository path: {repo_path_display}\n"
+                "Only review files under that repository path and ignore any other "
+                "repositories or directories."
+            )
+
+        if not report.strip():
+            raise Exception("Copilot returned an empty response. No report was written.")
 
         # Generate final report with metadata
         final_report = generate_report(
@@ -285,10 +295,20 @@ async def review_repository(
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(final_report)
 
-        if not quiet:
+        elapsed_seconds = time.monotonic() - start_time
+        elapsed_display = f"{elapsed_seconds:.1f}s"
+
+        if quiet:
+            console.print(
+                f"[bold green]✅ Review completed successfully![/bold green]\n"
+                f"Report saved to: [blue]{output_file}[/blue]\n"
+                f"Time elapsed: [green]{elapsed_display}[/green]"
+            )
+        else:
             console.print(
                 f"\n[bold green]✅ Review completed successfully![/bold green]\n"
-                f"Report saved to: [blue]{output_file}[/blue]"
+                f"Report saved to: [blue]{output_file}[/blue]\n"
+                f"Time elapsed: [green]{elapsed_display}[/green]"
             )
 
         # Cleanup

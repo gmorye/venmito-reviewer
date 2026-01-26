@@ -30,13 +30,17 @@ console = Console()
     "--output",
     "-o",
     default=None,
-    help="Output file path for the review report (default: reviews/{repo-name}/review_report.md)",
+    help=(
+        "Output file path for the review report (default: "
+        "reviews/{owner}/review_report.md for GitHub URLs, or "
+        "reviews/{repo-name}/review_report.md for local paths unless "
+        "--candidate is provided)."
+    ),
 )
 @click.option(
-    "--quiet",
-    "-q",
+    "--stream",
     is_flag=True,
-    help="Suppress streaming output, only show final results",
+    help="Show tool execution details during review (default: off).",
 )
 @click.option(
     "--candidate",
@@ -44,7 +48,7 @@ console = Console()
     default=None,
     help="Candidate/owner name to organize local path reviews (optional).",
 )
-def cli(repo_input: str, model: str, output: str, quiet: bool, candidate: str):
+def cli(repo_input: str, model: str, output: str, stream: bool, candidate: str):
     """Venmito Reviewer - Automated candidate take-home submission reviewer.
 
     This tool uses GitHub Copilot to review code submissions and generate
@@ -63,31 +67,35 @@ def cli(repo_input: str, model: str, output: str, quiet: bool, candidate: str):
         # Use a specific model
         venmito-reviewer https://github.com/user/repo --model claude-sonnet-4.5
 
-        # Specify custom output file (default: reviews/{repo-name}/review_report.md)
+        # Specify custom output file
         venmito-reviewer ./candidate-submission --output custom-reviews/john-doe.md
 
-        # Quiet mode (no streaming)
-        venmito-reviewer https://github.com/user/repo --quiet
+        # Group local path review under candidate name
+        venmito-reviewer ./candidate-submission --candidate john-doe
+
+        # Override GitHub owner grouping with candidate name
+        venmito-reviewer https://github.com/user/repo --candidate john-doe
+
+        # Show tool execution details
+        venmito-reviewer https://github.com/user/repo --stream
     """
     try:
         # Step 1: Get repository path (clone if URL, validate if local path)
-        if not quiet:
-            console.print("[bold]Preparing repository...[/bold]")
+        console.print("[bold]Preparing repository...[/bold]")
 
         repo_path_obj, was_cloned = get_repository_path(
             repo_input, candidate_name=candidate
         )
         repo_name = get_repo_name_for_review(repo_input, candidate_name=candidate)
 
-        if not quiet:
-            if was_cloned:
-                console.print(
-                    f"[green]✓[/green] Repository cloned to: {repo_path_obj}\n"
-                )
-            else:
-                console.print(
-                    f"[green]✓[/green] Using local repository: {repo_path_obj}\n"
-                )
+        if was_cloned:
+            console.print(
+                f"[green]✓[/green] Repository cloned to: {repo_path_obj}\n"
+            )
+        else:
+            console.print(
+                f"[green]✓[/green] Using local repository: {repo_path_obj}\n"
+            )
 
         # Step 3: Run the review
         run_review(
@@ -95,7 +103,7 @@ def cli(repo_input: str, model: str, output: str, quiet: bool, candidate: str):
             repo_name=repo_name,
             model=model,
             output_file=output,
-            quiet=quiet,
+            quiet=not stream,
         )
 
     except RepositoryError as e:
@@ -112,7 +120,7 @@ def cli(repo_input: str, model: str, output: str, quiet: bool, candidate: str):
 
     except Exception as e:
         console.print(f"[bold red]Unexpected Error:[/bold red] {e}")
-        if not quiet:
+        if stream:
             console.print_exception()
         sys.exit(1)
 

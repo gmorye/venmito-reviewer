@@ -5,10 +5,10 @@ Automated candidate take-home submission reviewer powered by GitHub Copilot. Thi
 ## Features
 
 - 🤖 **AI-Powered Reviews**: Leverages GitHub Copilot for intelligent code analysis
-- 📊 **Structured Evaluation**: Scores across 5 key dimensions (Code Quality, Functionality, Testing, Documentation, Architecture)
+- 📊 **Structured Evaluation**: Scores across the Venmito rubric categories (ingestion, matching, output, analysis, code quality, deliverables)
 - 📝 **Detailed Feedback**: Provides specific examples and actionable improvement suggestions
 - 🎯 **Consistent Criteria**: Uses standardized rubric for fair evaluation across all candidates
-- 💬 **Real-time Streaming**: Watch the review generate in real-time
+- 💬 **Streaming Logs (Optional)**: Show tool execution details with `--stream`
 - 📄 **Markdown Reports**: Clean, readable reports with metadata
 
 ## Prerequisites
@@ -75,18 +75,22 @@ python main.py ./path/to/candidate-repo --candidate john-doe
 # Review from GitHub URL with specific model
 python main.py https://github.com/user/repo --model claude-sonnet-4.5
 
-# Review local repo with custom output file
+# Review local repo with custom output file (overrides default path)
 python main.py ./candidate-repo --output reviews/john-doe-2024-01-26.md
 
 # Review local repo and organize output under candidate name
 python main.py ./candidate-repo --candidate john-doe
 
-# Quiet mode (no streaming output)
-python main.py https://github.com/user/repo --quiet
+# Review GitHub URL but group under a custom candidate name
+python main.py https://github.com/user/repo --candidate john-doe
+
+# Show tool execution details
+python main.py https://github.com/user/repo --stream
 
 # Combine options
 python main.py https://github.com/candidate/venmito-project \
     --model gpt-4 \
+    --candidate jane-smith \
     --output reviews/jane-smith.md
 ```
 
@@ -103,32 +107,14 @@ Check your organization's Copilot settings for the full list.
 
 ## Review Structure
 
-The tool evaluates submissions across 5 key criteria:
+The tool evaluates submissions using the Venmito rubric with weighted categories:
 
-### 1. Code Quality (30%)
-- Clean, readable code with consistent style
-- Proper error handling and validation
-- DRY principles and best practices
-
-### 2. Functionality (25%)
-- Requirements met
-- Edge cases handled
-- No obvious bugs
-
-### 3. Testing (20%)
-- Test coverage (>70% target)
-- Meaningful test cases
-- Tests pass and are runnable
-
-### 4. Documentation (15%)
-- Clear README with setup instructions
-- Code comments for complex logic
-- API documentation where applicable
-
-### 5. Architecture & Design (10%)
-- Logical project structure
-- Appropriate design patterns
-- Separation of concerns
+- Data Ingestion (20%)
+- Data Matching & Conforming (20%)
+- Data Output (20%)
+- Data Analysis (20%)
+- Code Quality (10%)
+- Deliverables (10%)
 
 ## Output Format
 
@@ -142,19 +128,15 @@ Reviewer: GitHub Copilot (gpt-4)
 Date: 2024-01-26 14:30:00
 ---
 
-# Candidate Review Report
+# Venmito Data Engineering Project - Review Report
 
-## Overall Assessment
-[Summary and final score]
+## Executive Summary
+[2-3 sentence summary of submission quality and completeness]
 
-## Detailed Evaluation
-[Scores and feedback for each criterion]
+## Rubric Table
+[Rubric table with scores (0-5) and comments for each row]
 
-## Strengths
-[3-5 key strengths with examples]
-
-## Areas for Improvement
-[3-5 improvements with actionable suggestions]
+**Final Score: X/5**
 
 ## Recommendation
 [STRONG HIRE / HIRE / MAYBE / NO HIRE]
