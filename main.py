@@ -7,6 +7,7 @@ from pathlib import Path
 import click
 from rich.console import Console
 
+from src.config import load_settings
 from src.repo_handler import (
     get_repository_path,
     get_repo_name_for_review,
@@ -38,9 +39,9 @@ console = Console()
     ),
 )
 @click.option(
-    "--stream",
-    is_flag=True,
-    help="Show tool execution details during review (default: off).",
+    "--stream/--no-stream",
+    default=None,
+    help="Show tool execution details during review.",
 )
 @click.option(
     "--candidate",
@@ -48,7 +49,13 @@ console = Console()
     default=None,
     help="Candidate/owner name to organize local path reviews (optional).",
 )
-def cli(repo_input: str, model: str, output: str, stream: bool, candidate: str):
+def cli(
+    repo_input: str,
+    model: str,
+    output: str,
+    stream: bool,
+    candidate: str,
+):
     """Venmito Reviewer - Automated candidate take-home submission reviewer.
 
     This tool uses GitHub Copilot to review code submissions and generate
@@ -83,10 +90,17 @@ def cli(repo_input: str, model: str, output: str, stream: bool, candidate: str):
         # Step 1: Get repository path (clone if URL, validate if local path)
         console.print("[bold]Preparing repository...[/bold]")
 
+        settings = load_settings()
+        candidate = candidate or settings.candidate_default
+        model = model or settings.model
+        if stream is None:
+            stream = settings.stream_default
+
         repo_path_obj, was_cloned = get_repository_path(
             repo_input, candidate_name=candidate
         )
         repo_name = get_repo_name_for_review(repo_input, candidate_name=candidate)
+        output = output or f"{settings.output_root}/{repo_name}/review_report.md"
 
         if was_cloned:
             console.print(
