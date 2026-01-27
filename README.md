@@ -57,6 +57,34 @@ python main.py ./path/to/candidate-repo
 python main.py ./path/to/candidate-repo --candidate john-doe
 ```
 
+### API (FastAPI + Uvicorn)
+
+Run the API server:
+
+```bash
+uvicorn src.api:app --host 0.0.0.0 --port 8000
+```
+
+Health check:
+
+```bash
+curl http://localhost:8000/health
+```
+
+Review a repo (returns both the report text and saved file path):
+
+```bash
+curl -X POST http://localhost:8000/review \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "repo_input": "https://github.com/candidate/venmito-submission",
+    "candidate": "candidate",
+    "model": null,
+    "output": null,
+    "stream": false
+  }'
+```
+
 **GitHub URL Review Process:**
 1. Clones the repository to `candidate_repos/{owner}/{repo}` (gitignored)
 2. Analyzes the repository using GitHub Copilot
@@ -97,6 +125,22 @@ python main.py https://github.com/candidate/venmito-project \
 ### Available Models
 
 Available models are controlled by your GitHub Copilot Enterprise settings. Any model enabled there is accessible from this tool. The current default model is `claude-sonnet-4.5`.
+
+### Configuration (config.yaml)
+
+The app reads configuration from `config.yaml` in the project root.
+
+```yaml
+model: null
+output_root: reviews
+stream_default: false
+candidate_default: null
+```
+
+- `model`: default model to use when `--model` is not provided.
+- `output_root`: base folder for review reports.
+- `stream_default`: default for `--stream` when not specified.
+- `candidate_default`: default candidate name for grouping output paths.
 
 ## Review Structure
 
