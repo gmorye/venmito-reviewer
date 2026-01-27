@@ -22,3 +22,4 @@ reviews/
 .env
 .env.local
 .table-wrap.tex
+.coverage
