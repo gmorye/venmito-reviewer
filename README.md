@@ -6,7 +6,7 @@ Automated candidate take-home submission reviewer powered by GitHub Copilot. Thi
 
 - 🤖 **AI-Powered Reviews**: Leverages GitHub Copilot for intelligent code analysis
 - 📊 **Structured Evaluation**: Scores across the Venmito rubric categories (ingestion, matching, output, analysis, code quality, deliverables)
-- 📝 **Detailed Feedback**: Provides specific examples and actionable improvement suggestions
+- 📝 **Rubric-Based Feedback**: Produces structured rubric scores and comments
 - 🎯 **Consistent Criteria**: Uses standardized rubric for fair evaluation across all candidates
 - 💬 **Streaming Logs (Optional)**: Show tool execution details with `--stream`
 - 📄 **Markdown Reports**: Clean, readable reports with metadata
@@ -27,7 +27,7 @@ git clone <repository-url>
 cd venmito-reviewer
 
 # Install Python dependencies
-pip install -e .
+uv sync
 ```
 
 ### 2. Verify Git Installation
@@ -96,14 +96,7 @@ python main.py https://github.com/candidate/venmito-project \
 
 ### Available Models
 
-Your organization's GitHub Copilot subscription determines available models:
-- Default model (if not specified) - Uses Copilot CLI's default
-- `gpt-4`
-- `gpt-4o`
-- `claude-sonnet-4.5`
-- `claude-opus-4.1`
-
-Check your organization's Copilot settings for the full list.
+Available models are controlled by your GitHub Copilot Enterprise settings. Any model enabled there is accessible from this tool. The current default model is `claude-sonnet-4.5`.
 
 ## Review Structure
 
@@ -180,34 +173,6 @@ If a specific model is unavailable:
 - Check your organization's Copilot settings
 - Try alternative models like `claude-sonnet-4.5`
 
-## Development
-
-### Running Tests
-
-```bash
-# Install dev dependencies
-pip install -e ".[dev]"
-
-# Run tests
-pytest
-
-# Run with coverage
-pytest --cov=src
-```
-
-### Code Quality
-
-```bash
-# Format code
-black .
-
-# Lint code
-ruff check .
-
-# Type checking
-mypy src/
-```
-
 ## Project Structure
 
 ```
@@ -230,18 +195,3 @@ venmito-reviewer/
 ├── pyproject.toml       # Dependencies
 └── README.md
 ```
-
-## License
-
-[Add your license here]
-
-## Contributing
-
-[Add contribution guidelines here]
-
-## Support
-
-For issues or questions:
-- Check the Troubleshooting section above
-- Review GitHub Copilot documentation
-- Contact your organization's Copilot administrator
