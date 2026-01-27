@@ -54,6 +54,10 @@ def _sanitize_path_component(value: str) -> str:
     return cleaned
 
 
+def _resolve_owner_dir(owner: str, candidate_name: str = None) -> str:
+    return _sanitize_path_component(candidate_name or owner)
+
+
 def parse_github_owner_repo(github_url: str) -> Tuple[str, str]:
     """Extract owner and repo from a GitHub URL."""
     # Handle scp-like SSH URLs: git@github.com:user/repo.git
@@ -73,25 +77,6 @@ def parse_github_owner_repo(github_url: str) -> Tuple[str, str]:
         repo = repo[:-4]
 
     return owner, repo
-
-
-def extract_repo_name(github_url: str) -> str:
-    """Extract repository name from GitHub URL.
-
-    Args:
-        github_url: GitHub URL.
-
-    Returns:
-        str: Repository name (e.g., 'john-doe-venmito').
-
-    Examples:
-        >>> extract_repo_name("https://github.com/user/repo-name.git")
-        'repo-name'
-        >>> extract_repo_name("git@github.com:user/my-project.git")
-        'my-project'
-    """
-    _, repo = parse_github_owner_repo(github_url)
-    return repo
 
 
 def clone_repository(
@@ -114,7 +99,7 @@ def clone_repository(
     target_dir = Path(target_dir).resolve()
 
     owner, repo = parse_github_owner_repo(github_url)
-    owner_dir = _sanitize_path_component(candidate_name or owner)
+    owner_dir = _resolve_owner_dir(owner, candidate_name)
     repo_dir = _sanitize_path_component(repo)
     clone_path = (target_dir / owner_dir / repo_dir).resolve()
 
@@ -178,15 +163,25 @@ def get_repo_name_for_review(
         'john-doe'
     """
     if is_github_url(repo_input):
-        owner, repo = parse_github_owner_repo(repo_input)
-        owner_dir = _sanitize_path_component(candidate_name or owner)
-        return owner_dir
+        owner, _ = parse_github_owner_repo(repo_input)
+        return _resolve_owner_dir(owner, candidate_name)
 
     repo_path = Path(repo_input).resolve()
     if candidate_name:
-        owner_dir = _sanitize_path_component(candidate_name)
-        return owner_dir
+        return _sanitize_path_component(candidate_name)
     return _sanitize_path_component(repo_path.name)
+
+
+def _validate_local_repo_path(repo_input: str) -> Path:
+    repo_path = Path(repo_input).resolve()
+
+    if not repo_path.exists():
+        raise FileNotFoundError(f"Local repository path does not exist: {repo_path}")
+
+    if not repo_path.is_dir():
+        raise ValueError(f"Repository path must be a directory: {repo_path}")
+
+    return repo_path
 
 
 def get_repository_path(
@@ -208,22 +203,11 @@ def get_repository_path(
         FileNotFoundError: If local path doesn't exist.
     """
     if is_github_url(repo_input):
-        # Clone the repository
         clone_path = clone_repository(repo_input, candidate_name=candidate_name)
         return clone_path, True
-    else:
-        # Treat as local path
-        repo_path = Path(repo_input).resolve()
 
-        if not repo_path.exists():
-            raise FileNotFoundError(
-                f"Local repository path does not exist: {repo_path}"
-            )
-
-        if not repo_path.is_dir():
-            raise ValueError(f"Repository path must be a directory: {repo_path}")
-
-        return repo_path, False
+    repo_path = _validate_local_repo_path(repo_input)
+    return repo_path, False
 
 
 if __name__ == "__main__":

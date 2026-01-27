@@ -283,6 +283,8 @@ async def review_repository(
         if not report.strip():
             raise Exception("Copilot returned an empty response. No report was written.")
 
+        report = report.strip()
+
         # Generate final report with metadata
         final_report = generate_report(
             repo_path=str(repo_path_obj),
