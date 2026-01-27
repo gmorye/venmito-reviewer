@@ -50,7 +50,6 @@ Use the rubric above as the authoritative evaluation framework. In your report, 
 ## Rubric Table
 [Reproduce the rubric table above and fill in the Score and Comments columns.]
 
-**Final Score: X/5**
 
 ## Recommendation
 **[STRONG HIRE / HIRE / MAYBE / NO HIRE]**
