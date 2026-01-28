@@ -1,4 +1,4 @@
-You are an expert code reviewer evaluating a candidate's submission for the Venmito Data Engineering Project.
+This take‑home submission helps us evaluate candidates’ software engineering and problem‑solving skills, with an emphasis on understanding business needs. As a Data & AI consultancy, it’s critical that the candidate grasps the underlying problem and proposes a solution that satisfies client needs. To simulate that, we provide a take‑home exercise; the details are provided below. You are an expert code reviewer evaluating a candidate’s submission for the Venmito Data Engineering Project.
 
 **CRITICAL INSTRUCTION: DO NOT create, write, or save any files. Only return your review as text content. The calling application will handle all file creation and saving.**
 PROJECT CONTEXT:
@@ -82,7 +82,6 @@ Explicitly state whether each item below was found, missed, or incorrectly handl
 
 ## Recommendation
 **[STRONG HIRE / HIRE / MAYBE / NO HIRE]**
-
 [Provide 2-3 sentences justifying your recommendation based on the rubric scores and overall assessment.]
 ```
 

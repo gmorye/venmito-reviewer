@@ -116,6 +116,9 @@ async def review_repository(
         review_complete = asyncio.Event()
         streamed_output = {"value": False}
         assistant_message_received = {"value": False}
+        required_header = "# Venmito Data Engineering Project - Review Report"
+        started_report = {"value": False}
+        preamble_buffer = {"value": ""}
 
         # Event handler for streaming
         def handle_event(event):
@@ -130,9 +133,30 @@ async def review_repository(
                 if "ASSISTANT_MESSAGE_DELTA" in event_type_str and event_data:
                     delta = getattr(event_data, "delta_content", None)
                     if delta:
-                        full_response.append(delta)
-                        console.print(delta, end="")
-                        streamed_output["value"] = True
+                        if not started_report["value"]:
+                            preamble_buffer["value"] += delta
+                            header_index = preamble_buffer["value"].find(
+                                required_header
+                            )
+                            if header_index != -1:
+                                started_report["value"] = True
+                                content = preamble_buffer["value"][header_index:]
+                                preamble_buffer["value"] = ""
+                                if content:
+                                    full_response.append(content)
+                                    console.print(content, end="")
+                                    streamed_output["value"] = True
+                            else:
+                                if len(preamble_buffer["value"]) > len(
+                                    required_header
+                                ):
+                                    preamble_buffer["value"] = preamble_buffer[
+                                        "value"
+                                    ][-len(required_header) :]
+                        else:
+                            full_response.append(delta)
+                            console.print(delta, end="")
+                            streamed_output["value"] = True
 
                 # Handle ASSISTANT_MESSAGE - full message (also contains content)
                 elif "ASSISTANT_MESSAGE" in event_type_str and event_data:
@@ -140,10 +164,17 @@ async def review_repository(
                     if content:
                         if full_response:
                             full_response.clear()
-                        full_response.append(content)
+                        preamble_buffer["value"] = ""
+                        header_index = content.find(required_header)
+                        if header_index != -1:
+                            started_report["value"] = True
+                            content = content[header_index:]
+                            full_response.append(content)
+                            if not streamed_output["value"]:
+                                console.print(content)
+                        else:
+                            started_report["value"] = False
                         assistant_message_received["value"] = True
-                        if not streamed_output["value"]:
-                            console.print(content)
 
                 # Handle TOOL_EXECUTION events
                 elif "TOOL_EXECUTION_START" in event_type_str and event_data:
@@ -234,7 +265,7 @@ async def review_repository(
 
             # Wait for SESSION_IDLE event or timeout
             try:
-                await asyncio.wait_for(review_complete.wait(), timeout=600)
+                await asyncio.wait_for(review_complete.wait(), timeout=1200)
             except asyncio.TimeoutError:
                 # After 10 minutes, check if we got a response
                 if not full_response:
@@ -268,6 +299,8 @@ async def review_repository(
             review_complete = asyncio.Event()
             streamed_output["value"] = False
             assistant_message_received["value"] = False
+            started_report["value"] = False
+            preamble_buffer["value"] = ""
             review_prompt = (
                 "Your previous response did not follow the required format. "
                 "Provide the complete report now, starting with the required report "
