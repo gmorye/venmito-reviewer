@@ -5,6 +5,9 @@ import pytest
 from src import reviewer
 
 
+HEADER = "# Venmito Data Engineering Project - Review Report"
+
+
 class _Event:
     def __init__(self, event_type, data=None):
         self.type = event_type
@@ -75,7 +78,7 @@ async def test_review_repository_success(tmp_path, monkeypatch):
             ),
             _Event(
                 "ASSISTANT_MESSAGE",
-                _EventData(content="FINAL REPORT"),
+                _EventData(content=f"{HEADER}\nFINAL REPORT"),
             ),
             _Event("SESSION_IDLE"),
         ]
@@ -84,6 +87,7 @@ async def test_review_repository_success(tmp_path, monkeypatch):
     session = _FakeSession(event_plan)
     fake_client = _FakeClient(session)
     monkeypatch.setattr(reviewer, "CopilotClient", lambda: fake_client)
+    monkeypatch.setattr(reviewer, "convert_report_to_pdf", lambda *_args, **_kwargs: None)
 
     report = await reviewer.review_repository(
         repo_path=str(repo_dir),
@@ -111,7 +115,7 @@ async def test_review_repository_retry_on_empty_response(tmp_path, monkeypatch):
     event_plan = [
         [_Event("SESSION_IDLE")],
         [
-            _Event("ASSISTANT_MESSAGE", _EventData(content="RETRY OK")),
+            _Event("ASSISTANT_MESSAGE", _EventData(content=f"{HEADER}\nRETRY OK")),
             _Event("SESSION_IDLE"),
         ],
     ]
@@ -119,6 +123,7 @@ async def test_review_repository_retry_on_empty_response(tmp_path, monkeypatch):
     session = _FakeSession(event_plan)
     fake_client = _FakeClient(session)
     monkeypatch.setattr(reviewer, "CopilotClient", lambda: fake_client)
+    monkeypatch.setattr(reviewer, "convert_report_to_pdf", lambda *_args, **_kwargs: None)
 
     report = await reviewer.review_repository(
         repo_path=str(repo_dir),
@@ -192,7 +197,9 @@ async def test_review_repository_timeout_missing_idle(tmp_path, monkeypatch):
     repo_dir = tmp_path / "repo"
     repo_dir.mkdir()
 
-    event_plan = [[_Event("ASSISTANT_MESSAGE_DELTA", _EventData(delta_content="Hi"))]]
+    event_plan = [
+        [_Event("ASSISTANT_MESSAGE_DELTA", _EventData(delta_content=f"{HEADER}\nHi"))]
+    ]
     session = _FakeSession(event_plan)
     fake_client = _FakeClient(session)
     monkeypatch.setattr(reviewer, "CopilotClient", lambda: fake_client)
@@ -222,7 +229,7 @@ async def test_review_repository_default_output_file(tmp_path, monkeypatch):
 
     event_plan = [
         [
-            _Event("ASSISTANT_MESSAGE", _EventData(content="OK")),
+            _Event("ASSISTANT_MESSAGE", _EventData(content=f"{HEADER}\nOK")),
             _Event("SESSION_IDLE"),
         ]
     ]
@@ -230,6 +237,7 @@ async def test_review_repository_default_output_file(tmp_path, monkeypatch):
     session = _FakeSession(event_plan)
     fake_client = _FakeClient(session)
     monkeypatch.setattr(reviewer, "CopilotClient", lambda: fake_client)
+    monkeypatch.setattr(reviewer, "convert_report_to_pdf", lambda *_args, **_kwargs: None)
 
     report = await reviewer.review_repository(
         repo_path=str(repo_dir),
@@ -273,7 +281,7 @@ async def test_review_repository_tool_execution_variants(tmp_path, monkeypatch):
                 _EventData(tool_name="oops", arguments=_BadArgs()),
             ),
             _Event("TOOL_EXECUTION_COMPLETE"),
-            _Event("ASSISTANT_MESSAGE", _EventData(content="REPORT")),
+            _Event("ASSISTANT_MESSAGE", _EventData(content=f"{HEADER}\nREPORT")),
             _Event("SESSION_IDLE"),
         ]
     ]
@@ -281,6 +289,7 @@ async def test_review_repository_tool_execution_variants(tmp_path, monkeypatch):
     session = _FakeSession(event_plan)
     fake_client = _FakeClient(session)
     monkeypatch.setattr(reviewer, "CopilotClient", lambda: fake_client)
+    monkeypatch.setattr(reviewer, "convert_report_to_pdf", lambda *_args, **_kwargs: None)
 
     report = await reviewer.review_repository(
         repo_path=str(repo_dir),
