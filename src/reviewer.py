@@ -1,6 +1,8 @@
 """Core code review functionality using GitHub Copilot SDK."""
 
 import asyncio
+import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -330,6 +332,9 @@ async def review_repository(
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(final_report)
 
+        # Convert markdown report to PDF
+        convert_report_to_pdf(output_path)
+
         elapsed_seconds = time.monotonic() - start_time
         elapsed_display = f"{elapsed_seconds:.1f}s"
 
@@ -383,6 +388,31 @@ Date: {timestamp}
 """
 
     return report_header + review_content
+
+
+def convert_report_to_pdf(markdown_path: Path) -> None:
+    """Convert a markdown report to PDF using the standalone converter script."""
+    script_path = Path(__file__).parent.parent / "scripts" / "markdown_to_pdf.py"
+    if not script_path.is_file():
+        raise FileNotFoundError(f"PDF converter script not found: {script_path}")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(script_path),
+            str(markdown_path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        stderr = result.stderr.strip() or "(no stderr)"
+        stdout = result.stdout.strip() or "(no stdout)"
+        raise Exception(
+            f"PDF conversion failed\nstdout: {stdout}\nstderr: {stderr}"
+        )
+
+    return None
 
 
 def run_review(
